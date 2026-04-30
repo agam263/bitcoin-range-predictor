@@ -52,6 +52,9 @@ streamlit run app.py
 streamlit run challenge/app.py
 ```
 
+### Note on Streamlit Community Cloud
+If deploying to Streamlit Community Cloud, be aware that the `predictions.db` SQLite database is ephemeral and will reset when the application sleeps or restarts. For persistent history across sessions in a cloud environment, consider swapping the SQLite connection for a remote database like Postgres or Supabase.
+
 ## 📊 Project Structure
 
 - `app.py`: Main Streamlit application and dashboard UI.

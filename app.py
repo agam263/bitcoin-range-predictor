@@ -5,6 +5,7 @@ import scipy.stats as stats
 import requests
 import plotly.graph_objects as go
 import sqlite3
+from predictor import predict_range
 
 st.set_page_config(page_title="BTC Range Predictor", layout="wide", initial_sidebar_state="expanded")
 
@@ -57,7 +58,7 @@ def load_history():
     return history_df
 
 # --- MODEL FUNCTIONS ---
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=300)
 def fetch_btc_data() -> pd.DataFrame:
     url = "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=500"
     response = requests.get(url)
@@ -78,21 +79,6 @@ def fetch_btc_data() -> pd.DataFrame:
     df = df.dropna(subset=["log_return"]).reset_index(drop=True)
     return df
 
-def predict_range(closes, window=24):
-    log_returns = np.log(closes[1:] / closes[:-1])
-    nu, _, _ = stats.t.fit(log_returns)
-    recent_returns = log_returns[-window:]
-    _, loc, scale = stats.t.fit(recent_returns, f0=nu)
-    simulated_returns = stats.t.rvs(df=nu, loc=loc, scale=scale, size=10000)
-    current_close = closes[-1]
-    simulated_prices = current_close * np.exp(simulated_returns)
-    return {
-        "lower": float(np.percentile(simulated_prices, 2.5)),
-        "upper": float(np.percentile(simulated_prices, 97.5)),
-        "current": float(current_close),
-        "nu": float(nu),
-        "sigma": float(scale)
-    }
 
 # --- STYLING HELPERS ---
 def color_covered(val):
@@ -155,9 +141,9 @@ st.markdown(f"""
 # 2. METRIC CARDS STYLING
 st.subheader("Historical Model Calibration (30-Day Backtest)")
 col1, col2, col3 = st.columns(3)
-col1.metric("Coverage (Target: 95%)", "95.81%", delta="On Target")
-col2.metric("Mean Range Width", "$1,366.65", delta="Tight Range", delta_color="inverse")
-col3.metric("Mean Winkler Score", "1,751.89", delta="Strong Score", delta_color="inverse")
+col1.metric("Coverage (Target: 95%)", "95.52%", delta="On Target")
+col2.metric("Mean Range Width", "$1,363.45", delta="Tight Range", delta_color="inverse")
+col3.metric("Mean Winkler Score", "1,754.89", delta="Strong Score", delta_color="inverse")
 
 st.markdown("---")
 
@@ -216,7 +202,7 @@ fig.add_trace(go.Scatter(
 ))
 
 x_ribbon = [current_time, next_hour, next_hour, current_time]
-y_ribbon = [prediction['current'], prediction['upper'], prediction['lower'], prediction['current']]
+y_ribbon = [prediction['upper'], prediction['upper'], prediction['lower'], prediction['lower']]
 
 fig.add_trace(go.Scatter(
     x=x_ribbon,

@@ -68,6 +68,8 @@ def calibrate_interval_width(df, target_coverage=0.95, learning_rate=0.01):
     return df_cal
 
 # Generate synthetic competitor data
+# Note: These are synthetic benchmarks created by scaling the GBM intervals,
+# rather than running actual GARCH or EWMA models, for visualization purposes.
 def generate_competitor_data(base_df, model_type):
     if base_df.empty:
         return base_df
