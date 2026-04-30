@@ -1,0 +1,11 @@
+streamlit
+fastapi
+uvicorn
+pandas
+numpy
+scipy
+plotly
+requests
+python-telegram-bot
+pydantic
+resend
