@@ -17,10 +17,9 @@ COPY . .
 # Expose port for Streamlit
 EXPOSE 8501
 
-# Environment variables for Telegram (will be overridden by Railway)
-ENV TELEGRAM_BOT_TOKEN=""
-ENV TELEGRAM_CHAT_ID=""
+# Environment variables for Alerts (will be overridden by deployment service)
+ENV RESEND_API_KEY=""
+ENV ALERT_RECEIVER_EMAIL=""
 
-# Default command runs the Streamlit app
-# To run API or Telegram service, the startup command can be overridden in Railway
-CMD ["streamlit", "run", "app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+# Default command runs the startup script (starts both Streamlit and Alerts)
+CMD ["./start.sh"]
