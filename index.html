@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BTC Range Predictor — Institutional Grade Bitcoin Forecasting</title>
+  <meta name="description" content="A walk-forward backtested Bitcoin forecasting system using GBM, Student-t distributions, and live Binance Funding Rates." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #09090b;
+      --bg-elev: rgba(24, 24, 27, 0.6);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #F7931A;
+      --accent-glow: rgba(247, 147, 26, 0.5);
+      --accent-soft: rgba(247, 147, 26, 0.1);
+      --green: #10b981;
+      --blue: #3b82f6;
+    }
+    
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Animated Background Orbs */
+    .bg-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      z-index: 0;
+      animation: float 20s infinite ease-in-out alternate;
+    }
+    .orb-1 {
+      width: 500px; height: 500px;
+      background: rgba(247, 147, 26, 0.15);
+      top: -200px; right: -100px;
+    }
+    .orb-2 {
+      width: 400px; height: 400px;
+      background: rgba(16, 185, 129, 0.1);
+      bottom: 20%; left: -150px;
+      animation-delay: -5s;
+    }
+    
+    @keyframes float {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-50px, 50px) scale(1.1); }
+    }
+
+    /* Grid Overlay */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 50px 50px;
+      mask-image: radial-gradient(ellipse at top, rgba(0,0,0,0.5), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    main { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 40px 24px 96px; }
+    
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 100px;
+      padding: 16px 32px;
+      background: rgba(24, 24, 27, 0.4);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+      font-weight: 700; font-size: 1.1rem; letter-spacing: 0.5px;
+    }
+    .logo-mark {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, #F7931A, #f59e0b);
+      color: #000;
+      display: grid; place-items: center;
+      border-radius: 50%;
+      font-family: 'JetBrains Mono', monospace; font-weight: 800;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+    
+    .nav-links { display: flex; gap: 32px; font-weight: 500; font-size: 0.95rem; }
+    .nav-links a { color: var(--muted); text-decoration: none; transition: all 0.3s ease; }
+    .nav-links a:hover { color: var(--text); text-shadow: 0 0 10px rgba(255,255,255,0.3); }
+
+    .hero { text-align: center; margin-bottom: 100px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 8px 16px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(247, 147, 26, 0.3);
+      border-radius: 999px;
+      font-size: 0.85rem; font-weight: 600; color: var(--accent);
+      margin-bottom: 32px; letter-spacing: 1px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 20px rgba(247, 147, 26, 0.1);
+      animation: pulse 2s infinite alternate;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(247, 147, 26, 0.4); }
+      100% { box-shadow: 0 0 20px 5px rgba(247, 147, 26, 0.1); }
+    }
+
+    h1 {
+      font-size: clamp(3rem, 6vw, 4.5rem);
+      line-height: 1.05; letter-spacing: -0.02em;
+      margin: 0 auto 24px; font-weight: 700;
+      max-width: 900px;
+    }
+    h1 .accent { 
+      background: linear-gradient(to right, #F7931A, #fcd34d);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .lede {
+      font-size: 1.25rem; color: var(--muted);
+      max-width: 700px; margin: 0 auto 40px; font-weight: 300;
+    }
+
+    /* Glassmorphism Stats */
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px; margin-bottom: 100px;
+    }
+    .stat {
+      background: var(--bg-elev);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      text-align: center;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .stat:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.1);
+    }
+    .stat-label {
+      font-size: 0.85rem; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 2px;
+      margin-bottom: 12px; font-weight: 600;
+    }
+    .stat-value {
+      font-size: 2.5rem; font-weight: 700;
+      background: linear-gradient(to bottom, #fff, #a1a1aa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    section { margin-bottom: 100px; }
+    h2 {
+      font-size: 2rem; margin: 0 0 40px; font-weight: 600;
+      display: flex; align-items: center; gap: 16px;
+    }
+    h2 .num {
+      font-family: 'JetBrains Mono', monospace; color: var(--accent);
+      font-size: 1.1rem; font-weight: 500;
+      background: var(--accent-soft); padding: 4px 12px; border-radius: 8px;
+    }
+
+    /* Feature Cards */
+    .features {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;
+    }
+    .feature {
+      background: linear-gradient(145deg, rgba(24,24,27,0.8), rgba(9,9,11,0.9));
+      border: 1px solid var(--border);
+      border-radius: 24px; padding: 32px;
+      position: relative; overflow: hidden;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .feature::before {
+      content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0; transition: opacity 0.4s;
+    }
+    .feature:hover {
+      transform: translateY(-8px);
+      border-color: rgba(247, 147, 26, 0.3);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+    .feature:hover::before { opacity: 1; }
+    
+    .feature-icon {
+      width: 48px; height: 48px; border-radius: 12px;
+      background: var(--accent-soft); color: var(--accent);
+      display: grid; place-items: center; margin-bottom: 20px;
+      font-size: 1.5rem;
+    }
+    .feature h3 { font-size: 1.25rem; margin-bottom: 12px; font-weight: 600; }
+    .feature p { color: var(--muted); font-size: 1rem; font-weight: 300; }
+
+    /* Code Terminal */
+    .terminal {
+      background: #000; border: 1px solid var(--border); border-radius: 16px;
+      overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .terminal-header {
+      background: #111; padding: 12px 20px;
+      display: flex; gap: 8px; border-bottom: 1px solid #222;
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot.red { background: #ff5f56; }
+    .dot.yellow { background: #ffbd2e; }
+    .dot.green { background: #27c93f; }
+    
+    .code {
+      padding: 24px; font-family: 'JetBrains Mono', monospace; font-size: 0.95rem;
+      color: #e5e7eb; overflow-x: auto;
+    }
+    .code .prompt { color: var(--green); margin-right: 12px; }
+    .code .comment { color: #6b7280; font-style: italic; }
+
+    /* Tech Stack Pills */
+    .stack { display: flex; flex-wrap: wrap; gap: 12px; }
+    .pill {
+      padding: 8px 20px; background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border); border-radius: 999px;
+      font-size: 0.95rem; color: var(--text); font-weight: 500;
+      transition: all 0.3s; cursor: default;
+    }
+    .pill:hover { background: rgba(255,255,255,0.1); transform: scale(1.05); }
+
+    footer {
+      margin-top: 120px; padding: 40px 0;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      color: var(--muted); font-size: 0.95rem;
+    }
+    
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--text); color: var(--bg);
+      padding: 12px 28px; border-radius: 999px;
+      font-weight: 600; text-decoration: none;
+      transition: all 0.3s;
+    }
+    .btn:hover {
+      transform: scale(1.05); box-shadow: 0 0 20px rgba(255,255,255,0.2);
+    }
+
+    @media (max-width: 768px) {
+      h1 { font-size: 2.5rem; }
+      .nav-links { display: none; }
+      .stats { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-grid"></div>
+  
+  <main>
+    <nav>
+      <div class="logo">
+        <div class="logo-mark">₿</div>
+        <span>Range Predictor</span>
+      </div>
+      <div class="nav-links">
+        <a href="#features">Architecture</a>
+        <a href="#methodology">Methodology</a>
+        <a href="#run">Deployment</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div class="badge"><span class="badge-dot"></span>Production-Ready Microservices</div>
+      <h1>Probabilistic <span class="accent">Bitcoin</span> Price-Range Forecasting.</h1>
+      <p class="lede">
+        An institutional-grade forecasting system modeling hourly BTCUSDT movements using Geometric Brownian Motion, Student-t fat-tail distributions, and live Binance funding rates.
+      </p>
+      <a href="#run" class="btn">Deploy to Railway 🚀</a>
+    </header>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Core Engine</div>
+        <div class="stat-value">GBM</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Target Calibration</div>
+        <div class="stat-value">95.0%</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Data Latency</div>
+        <div class="stat-value">&lt; 1s</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Container</div>
+        <div class="stat-value">Docker</div>
+      </div>
+    </div>
+
+    <section id="features">
+      <h2><span class="num">01</span>Production Architecture</h2>
+      <div class="features">
+        <div class="feature">
+          <div class="feature-icon">📊</div>
+          <h3>Multi-Page Dashboard</h3>
+          <p>Streamlit interface with live Monte Carlo visualization, interactive Plotly backtest diagnostics, and a dedicated model comparison engine.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-icon">⚡</div>
+          <h3>FastAPI Endpoint</h3>
+          <p>Fully decoupled REST API backend that allows external applications to query real-time predicted bounds and system health instantly.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-icon">🚨</div>
+          <h3>24/7 Alerts Service</h3>
+          <p>Background asynchronous workers actively monitor the Binance data stream, pushing real-time breakout alerts via Telegram and Resend Emails.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-icon">🧠</div>
+          <h3>Level 3 Quant Upgrades</h3>
+          <p>Features dynamic volume-weighted volatility scaling and integrates live perpetual funding rates to adjust distribution drift vectors.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="methodology">
+      <h2><span class="num">02</span>The Mathematics</h2>
+      <p style="color: var(--muted); font-size: 1.1rem; max-width: 800px; font-weight: 300;">
+        Unlike standard models that assume Normal (Gaussian) returns, cryptocurrency markets exhibit extreme "fat tails". 
+        This system replaces the standard Brownian increment with a <strong style="color:var(--text)">Student-t distribution</strong>, automatically tuned 
+        to recent rolling window residuals. Furthermore, a <strong style="color:var(--text)">post-processing calibration algorithm</strong> iteratively tunes the 
+        model's alpha width to strictly guarantee 95% historical coverage without suffering from unrealistic 100% boundary inflation.
+      </p>
+    </section>
+
+    <section id="run">
+      <h2><span class="num">03</span>Deploy Anywhere</h2>
+      <div class="terminal">
+        <div class="terminal-header">
+          <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+        </div>
+        <div class="code">
+<div class="comment"># 1. Clone the repository</div>
+<div><span class="prompt">$</span>git clone https://github.com/agam263/bitcoin-range-predictor.git</div>
+<div><span class="prompt">$</span>cd bitcoin-range-predictor</div>
+<br>
+<div class="comment"># 2. Run instantly using Docker (Zero setup required)</div>
+<div><span class="prompt">$</span>docker build -t btc-predictor challenge/</div>
+<div><span class="prompt">$</span>docker run -p 8501:8501 -d btc-predictor</div>
+<br>
+<div class="comment"># 3. Or push directly to Koyeb / Railway for free 24/7 cloud hosting!</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="num">04</span>Tech Stack</h2>
+      <div class="stack">
+        <span class="pill">Python 3.10</span>
+        <span class="pill">Streamlit</span>
+        <span class="pill">FastAPI</span>
+        <span class="pill">Docker</span>
+        <span class="pill">NumPy & SciPy</span>
+        <span class="pill">Plotly Graphing</span>
+        <span class="pill">Resend API</span>
+        <span class="pill">Telegram Bot API</span>
+        <span class="pill">SQLite3</span>
+      </div>
+    </section>
+
+    <footer>
+      <div>Designed for the AlphaI x Polaris Engineering Challenge.</div>
+      <a href="https://github.com/agam263/bitcoin-range-predictor" target="_blank" style="font-weight: 600; color: #F7931A; text-decoration: none;">View on GitHub ↗</a>
+    </footer>
+  </main>
+</body>
+</html>
