@@ -1,0 +1,21 @@
+# AI Agent folders
+.agent/
+.gemini/
+
+# Python Virtual Environments
+venv/
+env/
+.env
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Data files (optional, but good practice not to push large files)
+*.jsonl
+*.csv
+
+# OS generated files
+.DS_Store
